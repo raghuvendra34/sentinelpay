@@ -1,4 +1,4 @@
-> **Blog post:** _Designing Idempotent Payment Microservices & Guardrailed LangGraph Dispute Agents_ — [add your Medium / Dev.to link here]
+> **Blog post:** _Designing Idempotent Payment Microservices & Guardrailed LangGraph Dispute Agents_ — [(https://dev.to/raghuvendra34/designing-idempotent-payment-microservices-guardrailed-langgraph-dispute-agents-48j5)]
 
 <h1 align="center">SentinelPay</h1>
 
