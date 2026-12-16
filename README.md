@@ -1,4 +1,6 @@
-> **Blog post:** _Designing Idempotent Payment Microservices & Guardrailed LangGraph Dispute Agents_ — [(https://dev.to/raghuvendra34/designing-idempotent-payment-microservices-guardrailed-langgraph-dispute-agents-48j5)]
+> **Live demo:** [sentinelpay-eosin.vercel.app](https://sentinelpay-eosin.vercel.app)
+>
+> **Blog post:** [Designing Idempotent Payment Microservices & Guardrailed LangGraph Dispute Agents](https://dev.to/raghuvendra34/designing-idempotent-payment-microservices-guardrailed-langgraph-dispute-agents-48j5)
 
 <h1 align="center">SentinelPay</h1>
 
@@ -47,16 +49,11 @@ SentinelPay moves money between accounts and handles the disputes that follow. T
 
 | Guarantee | How it is enforced |
 |---|---|
-| **Money is never created, lost or double-charged** | Double-entry ledger inside one PostgreSQL transaction; row locks; `Idempotency-Key` on every transfer |
+| **Transfers never create, lose or double-charge money** | Double-entry ledger inside one PostgreSQL transaction; row locks; `Idempotency-Key` on every transfer |
 | **A retry or a burst cannot hurt the system** | Sliding-window rate limiter on Redis; event queue with retries and a dead-letter stream |
 | **An AI model never decides a refund** | The LLM returns a risk score only; a deterministic rule engine makes the decision and the full reasoning trace is stored |
 
-<table>
-<tr>
-<td width="50%"><img src="docs/inspector.png" alt="Agent reasoning inspector showing an escalated dispute, risk bar and guardrail checks"></td>
-<td width="50%"><b>Agent reasoning inspector.</b> Every resolved dispute shows its risk score against the 0.35 auto-credit limit, the three guardrail checks, and an expandable input/output trace for each LangGraph node.</td>
-</tr>
-</table>
+**Agent reasoning inspector.** Every resolved dispute shows its risk score against the 0.35 auto-credit limit, the three guardrail checks, and an expandable input/output trace for each LangGraph node.
 
 ## Architecture
 
@@ -142,7 +139,7 @@ The model classifies a dispute and returns `{risk_score, category, explanation}`
 **Prerequisites:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) running, and a free [Groq API key](https://console.groq.com/keys). No local Python or Node install is needed.
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/sentinelpay.git
+git clone https://github.com/raghuvendra34/sentinelpay.git
 cd sentinelpay
 
 # 1. Config
@@ -165,7 +162,7 @@ Open **http://localhost:3000**. The first build takes a few minutes.
 | http://localhost:3000 | Console |
 | http://localhost:8001/docs | Gateway API (Swagger) |
 | http://localhost:8002/docs | Ledger API (Swagger) |
-| `localhost:5433` | PostgreSQL (user, password and database are all `sentinel`/`sentinelpay`). Published on 5433 so it never clashes with a local Postgres on 5432 |
+| `localhost:5433` | PostgreSQL (user and password `sentinel`, database `sentinelpay`). Published on 5433 so it never clashes with a local Postgres on 5432 |
 
 Stop with `docker compose down`; add `-v` to also wipe the database.
 
@@ -277,7 +274,7 @@ Transaction `status` moves through `COMPLETED` or `FLAGGED` and then `DISPUTE_CR
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install pytest httpx "sqlalchemy[asyncio]" asyncpg python-jose python-dotenv
+pip install -r requirements.txt python-dotenv
 
 # Point the tests at the Docker database (note the 5433 host port)
 # .env:  DATABASE_URL=postgresql+asyncpg://sentinel:sentinel@localhost:5433/sentinelpay
@@ -289,11 +286,11 @@ Each integration test creates its own fresh accounts, so results do not depend o
 
 | Check | Test | Result |
 |---|---|---|
-| Double-spend: 5 simultaneous $400 transfers from $1,000 → 2 succeed, 3 `INSUFFICIENT_FUNDS`, final balance $200 | `tests/test_concurrency.py` | ✅ 2 succeeded, 3 `INSUFFICIENT_FUNDS`, balance $200.00 |
-| Idempotency: same key twice → one transaction, one DEBIT + one CREDIT | `tests/test_idempotency.py` | ✅ replayed on retry, 1 transaction, 1 DEBIT + 1 CREDIT |
-| Rate limit: requests 11 and 12 → 429 | `tests/test_rate_limit.py` | ✅ requests 1–10 returned 201, 11–12 returned 429 |
-| Guardrail matrix, inclusive limits and confidence bounds (no services needed) | `tests/test_guardrails.py` | ✅ 7 cases |
-| Limiter counts same-millisecond requests (in-memory fake Redis, no services needed) | `tests/test_rate_limiter_unit.py` | ✅ 12 requests, 10 allowed, 2 blocked |
+| Double-spend: 5 simultaneous $400 transfers from $1,000 → 2 succeed, 3 `INSUFFICIENT_FUNDS`, final balance $200 | `tests/test_concurrency.py` | 2 succeeded, 3 `INSUFFICIENT_FUNDS`, balance $200.00 |
+| Idempotency: same key twice → one transaction, one DEBIT + one CREDIT | `tests/test_idempotency.py` | replayed on retry, 1 transaction, 1 DEBIT + 1 CREDIT |
+| Rate limit: requests 11 and 12 → 429 | `tests/test_rate_limit.py` | requests 1–10 returned 201, 11–12 returned 429 |
+| Guardrail matrix, inclusive limits and confidence bounds (no services needed) | `tests/test_guardrails.py` | 7 cases |
+| Limiter counts same-millisecond requests (in-memory fake Redis, no services needed) | `tests/test_rate_limiter_unit.py` | 12 requests, 10 allowed, 2 blocked |
 
 Full output: [`tests/verification_output.txt`](tests/verification_output.txt) (`11 passed`).
 
@@ -328,7 +325,7 @@ sentinelpay/
 ├── frontend/            app/ · components/ · lib/ · Dockerfile       Next.js 14 + TypeScript + Tailwind console
 ├── infra/               schema.sql · mint_token.py                   DDL, seed data, indexes, token helper
 ├── tests/               conftest.py · test_*.py · verification_output.txt
-├── docs/                console.png · inspector.png
+├── docs/                console.png
 ├── Dockerfile           multi-stage image shared by the three Python services
 ├── docker-compose.yml   Postgres, Redis, ledger, gateway, agent worker, console
 └── requirements.txt
